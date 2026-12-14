@@ -1,24 +1,70 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 import Header from "./Header";
 import ToyForm from "./ToyForm";
 import ToyContainer from "./ToyContainer";
 
+const API = "http://localhost:3001/toys";
+
 function App() {
   const [showForm, setShowForm] = useState(false);
+  const [toys, setToys] = useState([]);
+
+  useEffect(() => {
+    fetch(API)
+      .then((r) => r.json())
+      .then((data) => setToys(data))
+      .catch((error) => console.error(error));
+  }, []);
 
   function handleClick() {
     setShowForm((showForm) => !showForm);
   }
 
+  function handleAddToy(newToy) {
+    fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...newToy, likes: 0 }),
+    })
+      .then((r) => r.json())
+      .then((createdToy) => setToys((toys) => [...toys, createdToy]))
+      .catch((error) => console.error(error));
+  }
+
+  function handleDonate(id) {
+    fetch(`${API}/${id}`, { method: "DELETE" })
+      .then((r) => {
+        if (r.ok) {
+          setToys((toys) => toys.filter((toy) => toy.id !== id));
+        }
+      })
+      .catch((error) => console.error(error));
+  }
+
+  function handleLike(toy) {
+    fetch(`${API}/${toy.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ likes: toy.likes + 1 }),
+    })
+      .then((r) => r.json())
+      .then((updatedToy) =>
+        setToys((toys) =>
+          toys.map((t) => (t.id === updatedToy.id ? updatedToy : t))
+        )
+      )
+      .catch((error) => console.error(error));
+  }
+
   return (
     <>
       <Header />
-      {showForm ? <ToyForm /> : null}
+      {showForm ? <ToyForm onAddToy={handleAddToy} /> : null}
       <div className="buttonContainer">
         <button onClick={handleClick}>Add a Toy</button>
       </div>
-      <ToyContainer />
+      <ToyContainer toys={toys} onDonate={handleDonate} onLike={handleLike} />
     </>
   );
 }
